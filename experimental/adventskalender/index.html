@@ -536,6 +536,145 @@ D('Q','Quiz-Finale','10 Fragen quer durch den Handball – 8 Sekunden pro Frage.
     {q:'Was zeigt der Schiri mit zwei erhobenen Fingern?',o:['2 Tore','2 Minuten Zeitstrafe','2. Halbzeit','2 Schritte'],a:1}
   ]),{per:8},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`)));
 
+
+/* ================= Ersetzte Türchen (statt Bewegung) ================= */
+const RD=(n,type,title,intro,play)=>{DOORS[n-1]={type,title,intro,play}};
+
+// 2 · 7m halten
+RD(2,'R','7m halten','Du bist im Tor! Achte auf die rote Blicklinie des Schützen – sie verrät die Ecke. Tippe die Ecke, bevor der Ball drin ist. Ab Wurf 6 täuscht der Schütze an!',(area,api)=>{
+  area.className='area dark';
+  const C=[[85,70],[215,70],[85,140],[215,140]];
+  area.innerHTML=`<svg viewBox="0 0 300 230" style="width:100%;display:block" id="sv7">
+    <rect width="300" height="230" fill="#2a2a2a"/>
+    <rect x="40" y="30" width="220" height="150" fill="#3a3a3a" stroke="#c8102e" stroke-width="9"/>
+    <rect x="40" y="30" width="220" height="150" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="18 18"/>
+    <line x1="150" y1="30" x2="150" y2="180" stroke="#555" stroke-dasharray="4 6"/><line x1="40" y1="105" x2="260" y2="105" stroke="#555" stroke-dasharray="4 6"/>
+    <g id="zones">${C.map((c,i)=>`<rect data-z="${i}" x="${i%2?150:40}" y="${i<2?30:105}" width="110" height="75" fill="#fff" opacity="0"/>`).join('')}</g>
+    <g id="aim"></g>
+    <g transform="translate(150,200)"><circle cx="0" cy="-22" r="8" fill="#fff" stroke="#1d1d1b" stroke-width="3"/><line x1="0" y1="-14" x2="0" y2="14" stroke="#fff" stroke-width="5"/><line x1="0" y1="-8" x2="-14" y2="4" stroke="#fff" stroke-width="4"/><line id="arm" x1="0" y1="-8" x2="16" y2="-20" stroke="#fff" stroke-width="4"/></g>
+    <g id="ball7"></g>
+    <text id="t7" x="150" y="20" font-size="15" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">Tippe zum Start</text></svg>`;
+  const svg=$('#sv7'),aim=$('#aim'),bl=$('#ball7'),t7=$('#t7');let shot=0,saved=0,state='idle',target=-1,flyT=0,to=[];
+  const later=(f,ms)=>{const id=setTimeout(f,ms);to.push(id)};api.onClose(()=>to.forEach(clearTimeout));
+  const line=(i,op)=>`<line x1="166" y1="180" x2="${C[i][0]}" y2="${C[i][1]}" stroke="#ff3b3b" stroke-width="4" stroke-dasharray="8 6" opacity="${op}"/><circle cx="${C[i][0]}" cy="${C[i][1]}" r="10" fill="none" stroke="#ff3b3b" stroke-width="3" opacity="${op}"/>`;
+  function next(){if(shot>=10){state='done';t7.textContent=`${saved} von 10 gehalten!`;return api.finish(`${saved} von 10 Siebenmetern gehalten`,saved,'high',' / 10')}
+    shot++;state='wait';aim.innerHTML='';bl.innerHTML='';svg.querySelectorAll('#zones rect').forEach(r=>r.setAttribute('opacity',0));
+    t7.textContent=`Wurf ${shot} / 10 · gehalten: ${saved}`;target=Math.floor(Math.random()*4);
+    const fake=shot>5&&Math.random()<.75;let fk=(target+1+Math.floor(Math.random()*3))%4;
+    const speed=Math.max(380,820-shot*45);
+    later(()=>{ if(fake){aim.innerHTML=line(fk,.9);later(()=>{aim.innerHTML=line(target,1);state='go';shoot(speed)},420)}
+      else{aim.innerHTML=line(target,1);state='go';shoot(speed)}},700+Math.random()*800);}
+  function shoot(speed){later(()=>{const s0=performance.now();flyT=s0;
+      (function fly(){if(state==='done'||api.closed())return;const k=Math.min(1,(performance.now()-s0)/speed);
+        const x=166+(C[target][0]-166)*k,y=180+(C[target][1]-180)*k;bl.innerHTML=`<circle cx="${x}" cy="${y}" r="${12-4*k}" fill="#f5c542" stroke="#9a7200" stroke-width="2"/>`;
+        if(k<1&&state==='go')return requestAnimationFrame(fly);
+        if(state==='go'){state='res';buzz(80);t7.textContent='Tor! 😬';later(next,900)}})();},250);}
+  svg.addEventListener('pointerdown',ev=>{if(state==='idle'){next();return}
+    if(state!=='go')return;const z=ev.target.dataset&&ev.target.dataset.z;if(z==null)return;
+    state='res';const zr=svg.querySelector(`#zones rect[data-z="${z}"]`);zr.setAttribute('opacity',.35);
+    if(+z===target){saved++;buzz(30);t7.textContent='Gehalten! 🧤';zr.setAttribute('fill','#2e9e4a')}
+    else{buzz(80);t7.textContent='Falsche Ecke!';zr.setAttribute('fill','#c8102e')}
+    later(next,900);});});
+
+// 5 · Wortkette
+RD(5,'X','Wortkette','Handball-Wörter erscheinen nacheinander. Merk dir die Reihenfolge und tippe sie danach richtig an. Die Kette wird jedes Mal länger – wie weit kommst du?',(area,api)=>{
+  const POOL=['Anwurf','Kempa','Torwart','Abwehr','Gegenstoß','Sprungwurf','Siebenmeter','Kreisläufer','Rückraum','Außen','Freiwurf','Pfosten','Einwurf','Abwurf','Auszeit','Parade'];
+  let len=3,best=0;area.className='area plain';
+  async function round(){const seq=shuffle(POOL).slice(0,len);
+    area.innerHTML=`<div class="area" style="min-height:220px"><div class="center"><div class="small">Kette: ${len} Wörter</div><div class="big" id="wk" style="font-size:34px">Achtung …</div></div></div>`;
+    await sleep(900);for(const w of seq){if(api.closed())return;$('#wk').textContent=w;await sleep(950);$('#wk').textContent='';await sleep(220)}
+    if(api.closed())return;const opts=shuffle([...seq,...shuffle(POOL.filter(w=>!seq.includes(w))).slice(0,Math.min(4,Math.max(2,len-2)))]);let pos=0;
+    area.innerHTML=`<div class="qhead"><span>Tippe die ${len} Wörter in Reihenfolge</span><span id="wp">0 / ${len}</span></div><div class="cards" style="grid-template-columns:1fr 1fr">${opts.map(w=>`<button class="card" style="text-align:center">${w}</button>`).join('')}</div>`;
+    area.querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(b.classList.contains('done'))return;
+      if(b.textContent===seq[pos]){b.classList.add('done');b.innerHTML=`<span class="nr">${pos+1}</span>`+b.textContent;pos++;$('#wp').textContent=`${pos} / ${len}`;buzz(15);
+        if(pos===len){best=len;len++;toast('Richtig! Nächste Kette: '+len+' Wörter');setTimeout(round,900)}}
+      else{buzz([80,40,80]);b.classList.add('bad');area.querySelectorAll('.card').forEach(x=>x.onclick=null);
+        setTimeout(()=>api.finish(best?`Längste Kette: ${best} Wörter`:'Noch keine Kette geschafft – probier es nochmal!',best,'high',' Wörter'),700)}});}
+  area.innerHTML='<div class="area" style="min-height:200px"><div class="center"><div class="mid">Bereit?</div><div class="small">Start mit 3 Wörtern</div></div></div>';
+  const b=api.button('Start',()=>{b.remove();round()});});
+
+// Saison-Daten aus nuLiga
+const TEAM='MTV Schwarmstedt';let SEASON=null;
+async function loadSeason(){if(SEASON)return SEASON;
+  try{const d=await (await fetch('https://semmikgs.github.io/public/mtv/daten.json',{cache:'no-cache'})).json();
+    const g=(d.spiele||[]).filter(s=>(s.heim||'').includes(TEAM)||(s.gast||'').includes(TEAM)).filter(s=>/^\s*\d+\s*:\s*\d+\s*$/.test(s.erg||''))
+      .map(s=>{const [a,b]=s.erg.split(':').map(Number);const home=s.heim.includes(TEAM);return{opp:home?s.gast:s.heim,own:home?a:b,them:home?b:a}});
+    SEASON={games:g,tab:d.tabelle||[]};}catch(e){SEASON={games:[],tab:[]}}
+  return SEASON;}
+const numOpts=c=>{const s=new Set([c]);const d=shuffle([1,2,3,-1,-2,4,-3]);for(const x of d){if(s.size>=4)break;if(c<0||c+x>=0)s.add(c+x)}const o=shuffle([...s]);return{o:o.map(String),a:o.indexOf(c)}};
+function teamOpts(correct,season){const others=shuffle([...new Set([...season.games.map(g=>g.opp),...season.tab.map(t=>t.team)])].filter(t=>t!==correct&&!t.includes(TEAM))).slice(0,3);
+  const o=shuffle([correct,...others]);return{o,a:o.indexOf(correct)}}
+const FALLBACK=[
+  {q:'Wie viele Spieler stehen bei der 1:5-Abwehr an der 6-m-Linie?',o:['4','5','6','3'],a:1},
+  {q:'Wie viele Schritte darfst du mit dem Ball machen?',o:['2','3','4','5'],a:1},
+  {q:'Wie lange dauert eine Zeitstrafe?',o:['1 Minute','2 Minuten','3 Minuten','5 Minuten'],a:1}];
+function seasonQuiz(part){return async(area,api)=>{area.className='area plain';area.innerHTML='<div class="area" style="min-height:160px"><div class="center"><div class="mid">Lade unsere Spiele …</div></div></div>';
+  const S2=await loadSeason();if(api.closed())return;const g=S2.games,qs=[];
+  const wins=g.filter(x=>x.own>x.them),me=S2.tab.find(t=>(t.team||'').includes(TEAM));
+  if(part===1&&g.length){
+    if(wins.length){const hs=wins.slice().sort((a,b)=>(b.own-b.them)-(a.own-a.them)||b.own-a.own)[0];
+      qs.push({q:'Wie viele Tore haben wir bei unserem höchsten Sieg geworfen?',...numOpts(hs.own),w:`${hs.own}:${hs.them} gegen ${hs.opp} – unser höchster Sieg!`});
+      qs.push({q:'Gegen wen haben wir unseren höchsten Sieg gefeiert?',...teamOpts(hs.opp,S2),w:`${hs.own}:${hs.them} gegen ${hs.opp}.`});}
+    const mg=g.slice().sort((a,b)=>b.own-a.own)[0];
+    qs.push({q:'Was war unsere Rekordzahl an Toren in einem Spiel?',...numOpts(mg.own),w:`${mg.own} Tore gegen ${mg.opp}.`});
+    qs.push({q:'Wie viele Spiele haben wir bisher gewonnen?',...numOpts(wins.length),w:`${wins.length} Siege aus ${g.length} Spielen.`});
+    if(me)qs.push({q:'Auf welchem Tabellenplatz stehen wir gerade?',...numOpts(+me.rang),w:`Platz ${me.rang} mit ${me.punkte} Punkten.`});}
+  if(part===2&&g.length){
+    const tot=g.reduce((s,x)=>s+x.own,0),ag=g.reduce((s,x)=>s+x.them,0);
+    qs.push({q:'Wie viele Tore haben wir in dieser Saison insgesamt geworfen?',...numOpts(tot),w:`${tot} Tore in ${g.length} Spielen.`});
+    const close=g.slice().sort((a,b)=>Math.abs(a.own-a.them)-Math.abs(b.own-b.them))[0];
+    qs.push({q:'Gegen wen war unser knappstes Spiel?',...teamOpts(close.opp,S2),w:`${close.own}:${close.them} gegen ${close.opp} – Nervenkitzel!`});
+    qs.push({q:'Wie hoch ist unsere Tordifferenz (eigene Tore minus Gegentore)?',...numOpts(tot-ag),w:`${tot} − ${ag} = ${tot-ag}`});
+    qs.push({q:'Wie viele Tore werfen wir im Schnitt pro Spiel (gerundet)?',...numOpts(Math.round(tot/g.length)),w:`${tot} : ${g.length} ≈ ${Math.round(tot/g.length)}`});
+    if(me)qs.push({q:'Wie viele Punkte haben wir in der Tabelle?',...numOpts(+me.punkte),w:`${me.punkte} Punkte – Platz ${me.rang}.`});}
+  if(!qs.length){toast('Keine Spieldaten erreichbar – Ersatzfragen');qs.push(...FALLBACK)}
+  runQuiz(area,qs,{},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`));}}
+// 8 · Unsere Saison 1
+RD(8,'Q','Unsere Saison: Highlights','Wie gut kennst du unsere Saison? Fragen zu den echten Spielen der MTV-D-Jugend!',seasonQuiz(1));
+// 23 · Unsere Saison 2
+RD(23,'X','Unsere Saison: Zahlen-Rätsel','Jetzt wird gerechnet: Tore, Tordifferenz und Punkte aus unseren echten Spielen.',seasonQuiz(2));
+
+// 12 · Regel-Quiz 2
+RD(12,'Q','Regel-Quiz 2','Aus, Abwurf, Einwurf, Freiwurf – kennst du die Regeln? 10 Sekunden pro Frage.',(area,api)=>
+  runQuiz(area,shuffle([
+    {q:'Der Ball geht über die Seitenlinie ins Aus. Wie geht es weiter?',o:['Einwurf','Abwurf','Freiwurf','Anwurf'],a:0},
+    {q:'Ein Angreifer wirft den Ball über die Torauslinie neben das Tor. Wie geht es weiter?',o:['Einwurf','Abwurf durch den Torwart','Siebenmeter','Anwurf'],a:1},
+    {q:'Ein Abwehrspieler (nicht der Torwart) lenkt den Ball über die eigene Torauslinie. Was gibt es?',o:['Abwurf','Einwurf für den Angriff','Siebenmeter','Nichts'],a:1,w:'Einwurf von der Ecke für die angreifende Mannschaft.'},
+    {q:'Beim Einwurf muss …',o:['… ein Fuß auf der Seitenlinie stehen','… man im Feld stehen','… man springen','… der Ball geprellt werden'],a:0},
+    {q:'Wie weit muss die Abwehr beim Freiwurf vom Werfer weg sein?',o:['1 Meter','2 Meter','3 Meter','6 Meter'],a:2},
+    {q:'Ein Spieler wechselt falsch ein (Wechselfehler). Was passiert?',o:['Nichts','Gelbe Karte','2-Minuten-Strafe','Siebenmeter'],a:2},
+    {q:'Nach dem Vorwarnzeichen für passives Spiel – wie viele Pässe hat der Angriff noch höchstens?',o:['2','4','6','unbegrenzt'],a:1,w:'Nach dem Vorwarnzeichen sind höchstens 4 Pässe erlaubt.'},
+    {q:'Wann ist der Abwurf ausgeführt?',o:['Wenn der Torwart den Ball hat','Wenn der Ball die Torraumlinie überquert','Wenn der Schiri pfeift','Nach 3 Sekunden'],a:1}
+  ]),{per:10},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`)));
+
+// 16 · Passfolge
+RD(16,'R','Passfolge','Der Ball wandert von Spieler zu Spieler. Merk dir die Passfolge und spiel sie nach! Jede Runde kommt ein Pass dazu.',(area,api)=>{
+  const P6=[[30,80],[70,150],[150,175],[230,150],[270,80],[150,100]],NR=[4,3,5,9,7,11];let seq=[],best=0,inp=0,state='idle';
+  area.className='area plain';
+  const draw=()=>court(P6.map((p,i)=>`<g data-i="${i}" style="cursor:pointer"><circle cx="${p[0]}" cy="${p[1]}" r="20" fill="#ff8a00" stroke="#fff" stroke-width="3"/><text x="${p[0]}" y="${p[1]+6}" font-size="16" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif" pointer-events="none">${NR[i]}</text></g>`).join(''));
+  area.innerHTML=`<div class="qhead"><span id="pf">Länge: –</span><span id="ps">Tippe Start</span></div><div class="qsvg">${draw()}</div>`;
+  const G=[...area.querySelectorAll('g[data-i]')];
+  const flash=(i,col,ms)=>{const c=G[i].querySelector('circle');c.setAttribute('fill',col);c.setAttribute('r',24);setTimeout(()=>{c.setAttribute('fill','#ff8a00');c.setAttribute('r',20)},ms)};
+  async function play(){state='show';$('#ps').textContent='Schau genau hin …';$('#pf').textContent='Länge: '+seq.length;await sleep(700);
+    for(const i of seq){if(api.closed())return;flash(i,'#f5c542',450);await sleep(700)}state='input';inp=0;$('#ps').textContent='Jetzt du!';}
+  function addRound(){let n;do{n=Math.floor(Math.random()*6)}while(seq.length&&n===seq[seq.length-1]);seq.push(n);play()}
+  G.forEach(g=>g.addEventListener('pointerdown',()=>{if(state!=='input')return;const i=+g.dataset.i;
+    if(i===seq[inp]){flash(i,'#2e9e4a',250);inp++;buzz(15);if(inp===seq.length){best=seq.length;state='wait';$('#ps').textContent='Richtig! ✓';setTimeout(addRound,800)}}
+    else{state='done';flash(i,'#c8102e',600);flash(seq[inp],'#2e9e4a',600);buzz([80,40,80]);setTimeout(()=>api.finish(`Längste Passfolge: ${best} Pässe`,best,'high',' Pässe'),900)}}));
+  const b=api.button('Start',()=>{b.remove();seq=[];for(let k=0;k<3;k++){let n;do{n=Math.floor(Math.random()*6)}while(seq.length&&n===seq[seq.length-1]);seq.push(n)}play()});});
+
+// 20 · Abwehr-Quiz 1:5
+RD(20,'Q','Abwehr-Quiz 1:5','Unsere 1:5-Abwehr: Weißt du, was zu tun ist? 10 Sekunden pro Frage.',(area,api)=>
+  runQuiz(area,shuffle([
+    {q:'Wie viele Spieler stehen bei der 1:5-Abwehr an der 6-m-Linie?',o:['4','5','6','3'],a:1,w:'5 an der Linie, 1 Spieler steht vorne.'},
+    {q:'Was ist die Aufgabe des vorderen Spielers (der „Spitze“)?',o:['Im Tor aushelfen','Den Rückraum stören und Pässe abfangen','Immer am Kreis bleiben','Nur zuschauen'],a:1},
+    {q:'Der Ball wird von links nach rechts gepasst. Was macht die Abwehr?',o:['Alle bleiben stehen','Alle verschieben gemeinsam zur Ballseite','Nur der Torwart bewegt sich','Alle laufen zum Ball'],a:1},
+    {q:'Ein Angreifer mit Ball kommt direkt auf dich zu. Was tust du?',o:['Stehen bleiben und warten','Heraustreten, Arme hoch, ihn stoppen','Zur Seite gehen','Zum Torwart schauen'],a:1},
+    {q:'Der Ball ist weggepasst. Was tust du jetzt?',o:['Hinterherlaufen','Zurück an die Linie und mitverschieben','Stehen bleiben, wo du bist','Pause machen'],a:1},
+    {q:'Der Kreisläufer steht hinter dir. Was ist wichtig?',o:['Ihn ignorieren','Wissen, wo er ist, und Kontakt halten','Ihn festhalten','In den Torraum gehen'],a:1},
+    {q:'Was bedeutet „ballorientiert“ verteidigen?',o:['Nur auf den eigenen Gegenspieler schauen','Sich nach dem Ball richten und dort helfen','Den Ball nie anschauen','Immer zum Tor zeigen'],a:1}
+  ]).slice(0,6),{per:10},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`)));
+
 /* ================= Kalender-Ansicht ================= */
 const jersey=(fill,stroke)=>`<svg viewBox="0 0 100 100"><path d="M30,8 L42,4 Q50,13 58,4 L70,8 L94,26 L82,44 L72,37 L72,96 L28,96 L28,37 L18,44 L6,26 Z" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/><path d="M42,4 Q50,13 58,4" fill="none" stroke="${stroke}" stroke-width="3"/></svg>`;
 function render(){
