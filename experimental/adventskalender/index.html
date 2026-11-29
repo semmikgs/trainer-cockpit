@@ -601,11 +601,12 @@ async function loadSeason(){if(SEASON)return SEASON;
       .map(s=>{const [a,b]=s.erg.split(':').map(Number);const home=s.heim.includes(TEAM);return{opp:home?s.gast:s.heim,own:home?a:b,them:home?b:a}});
     SEASON={games:g,tab:d.tabelle||[]};}catch(e){SEASON={games:[],tab:[]}}
   return SEASON;}
+const pInt=v=>{const m=String(v==null?'':v).match(/-?\d+/);return m?+m[0]:NaN};
 const numOpts=c=>{const s=new Set([c]);const d=shuffle([1,2,3,-1,-2,4,-3]);for(const x of d){if(s.size>=4)break;if(c<0||c+x>=0)s.add(c+x)}const o=shuffle([...s]);return{o:o.map(String),a:o.indexOf(c)}};
 function teamOpts(correct,season){const others=shuffle([...new Set([...season.games.map(g=>g.opp),...season.tab.map(t=>t.team)])].filter(t=>t!==correct&&!t.includes(TEAM))).slice(0,3);
   const o=shuffle([correct,...others]);return{o,a:o.indexOf(correct)}}
 const FALLBACK=[
-  {q:'Wie viele Spieler stehen bei der 1:5-Abwehr an der 6-m-Linie?',o:['4','5','6','3'],a:1},
+  {q:'Wie viele Verteidiger stehen bei unserer 1:5-Abwehr vorne am 9-m?',o:['4','5','6','3'],a:1},
   {q:'Wie viele Schritte darfst du mit dem Ball machen?',o:['2','3','4','5'],a:1},
   {q:'Wie lange dauert eine Zeitstrafe?',o:['1 Minute','2 Minuten','3 Minuten','5 Minuten'],a:1}];
 function seasonQuiz(part){return async(area,api)=>{area.className='area plain';area.innerHTML='<div class="area" style="min-height:160px"><div class="center"><div class="mid">Lade unsere Spiele …</div></div></div>';
@@ -618,7 +619,7 @@ function seasonQuiz(part){return async(area,api)=>{area.className='area plain';a
     const mg=g.slice().sort((a,b)=>b.own-a.own)[0];
     qs.push({q:'Was war unsere Rekordzahl an Toren in einem Spiel?',...numOpts(mg.own),w:`${mg.own} Tore gegen ${mg.opp}.`});
     qs.push({q:'Wie viele Spiele haben wir bisher gewonnen?',...numOpts(wins.length),w:`${wins.length} Siege aus ${g.length} Spielen.`});
-    if(me)qs.push({q:'Auf welchem Tabellenplatz stehen wir gerade?',...numOpts(+me.rang),w:`Platz ${me.rang} mit ${me.punkte} Punkten.`});}
+    if(me&&!isNaN(pInt(me.rang)))qs.push({q:'Auf welchem Tabellenplatz stehen wir gerade?',...numOpts(pInt(me.rang)),w:`Platz ${pInt(me.rang)} mit ${me.punkte} Punkten.`});}
   if(part===2&&g.length){
     const tot=g.reduce((s,x)=>s+x.own,0),ag=g.reduce((s,x)=>s+x.them,0);
     qs.push({q:'Wie viele Tore haben wir in dieser Saison insgesamt geworfen?',...numOpts(tot),w:`${tot} Tore in ${g.length} Spielen.`});
@@ -626,7 +627,7 @@ function seasonQuiz(part){return async(area,api)=>{area.className='area plain';a
     qs.push({q:'Gegen wen war unser knappstes Spiel?',...teamOpts(close.opp,S2),w:`${close.own}:${close.them} gegen ${close.opp} – Nervenkitzel!`});
     qs.push({q:'Wie hoch ist unsere Tordifferenz (eigene Tore minus Gegentore)?',...numOpts(tot-ag),w:`${tot} − ${ag} = ${tot-ag}`});
     qs.push({q:'Wie viele Tore werfen wir im Schnitt pro Spiel (gerundet)?',...numOpts(Math.round(tot/g.length)),w:`${tot} : ${g.length} ≈ ${Math.round(tot/g.length)}`});
-    if(me)qs.push({q:'Wie viele Punkte haben wir in der Tabelle?',...numOpts(+me.punkte),w:`${me.punkte} Punkte – Platz ${me.rang}.`});}
+    if(me&&!isNaN(pInt(me.punkte))){const pk=String(me.punkte).includes(':');qs.push({q:pk?'Wie viele Pluspunkte haben wir in der Tabelle?':'Wie viele Punkte haben wir in der Tabelle?',...numOpts(pInt(me.punkte)),w:`${me.punkte} Punkte – Platz ${pInt(me.rang)}.`});}}
   if(!qs.length){toast('Keine Spieldaten erreichbar – Ersatzfragen');qs.push(...FALLBACK)}
   runQuiz(area,qs,{},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`));}}
 // 8 · Unsere Saison 1
@@ -664,16 +665,17 @@ RD(16,'R','Passfolge','Der Ball wandert von Spieler zu Spieler. Merk dir die Pas
   const b=api.button('Start',()=>{b.remove();seq=[];for(let k=0;k<3;k++){let n;do{n=Math.floor(Math.random()*6)}while(seq.length&&n===seq[seq.length-1]);seq.push(n)}play()});});
 
 // 20 · Abwehr-Quiz 1:5
-RD(20,'Q','Abwehr-Quiz 1:5','Unsere 1:5-Abwehr: Weißt du, was zu tun ist? 10 Sekunden pro Frage.',(area,api)=>
+RD(20,'Q','Abwehr-Quiz 1:5','Unsere 1:5-Abwehr: 5 Verteidiger vorne am 9-m, einer hinten am 6-m beim Kreisläufer. Weißt du, was zu tun ist? 10 Sekunden pro Frage.',(area,api)=>
   runQuiz(area,shuffle([
-    {q:'Wie viele Spieler stehen bei der 1:5-Abwehr an der 6-m-Linie?',o:['4','5','6','3'],a:1,w:'5 an der Linie, 1 Spieler steht vorne.'},
-    {q:'Was ist die Aufgabe des vorderen Spielers (der „Spitze“)?',o:['Im Tor aushelfen','Den Rückraum stören und Pässe abfangen','Immer am Kreis bleiben','Nur zuschauen'],a:1},
+    {q:'Wie viele Verteidiger stehen bei unserer 1:5-Abwehr vorne am 9-m?',o:['4','5','6','3'],a:1,w:'5 Verteidiger vorne am 9-m, 1 hinten am 6-m.'},
+    {q:'Wo steht der eine Verteidiger hinten?',o:['Im Tor','Am 6-m in der Mitte beim Kreisläufer','An der Mittellinie','Auf Außen'],a:1},
+    {q:'Was ist die Aufgabe des hinteren Verteidigers am 6-m?',o:['Nach vorne zum Gegenstoß laufen','Den Kreisläufer decken und hinten absichern','Den Rückraum-Mitte decken','Den Torwart ersetzen'],a:1},
     {q:'Der Ball wird von links nach rechts gepasst. Was macht die Abwehr?',o:['Alle bleiben stehen','Alle verschieben gemeinsam zur Ballseite','Nur der Torwart bewegt sich','Alle laufen zum Ball'],a:1},
-    {q:'Ein Angreifer mit Ball kommt direkt auf dich zu. Was tust du?',o:['Stehen bleiben und warten','Heraustreten, Arme hoch, ihn stoppen','Zur Seite gehen','Zum Torwart schauen'],a:1},
-    {q:'Der Ball ist weggepasst. Was tust du jetzt?',o:['Hinterherlaufen','Zurück an die Linie und mitverschieben','Stehen bleiben, wo du bist','Pause machen'],a:1},
-    {q:'Der Kreisläufer steht hinter dir. Was ist wichtig?',o:['Ihn ignorieren','Wissen, wo er ist, und Kontakt halten','Ihn festhalten','In den Torraum gehen'],a:1},
+    {q:'Dein Gegenspieler bekommt vor dir am 9-m den Ball. Was tust du?',o:['Zurück an den 6-m laufen','Ihn sofort stören: Arme hoch, Wurf und Pass erschweren','Zur Seite gehen','Auf den Torwart warten'],a:1},
+    {q:'Der Ball ist weggepasst. Was tust du jetzt?',o:['Hinterherlaufen','Mitverschieben und die Lücke zum Nachbarn schließen','Stehen bleiben, wo du bist','Zum Kreisläufer laufen'],a:1},
+    {q:'Ein Angreifer läuft hinter dir zum Kreis. Was ist wichtig?',o:['Ihn festhalten','Ansagen und an den hinteren Verteidiger übergeben','Hinterherlaufen bis zum Tor','Ignorieren'],a:1},
     {q:'Was bedeutet „ballorientiert“ verteidigen?',o:['Nur auf den eigenen Gegenspieler schauen','Sich nach dem Ball richten und dort helfen','Den Ball nie anschauen','Immer zum Tor zeigen'],a:1}
-  ]).slice(0,6),{per:10},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`)));
+]).slice(0,6),{per:10},(ok,n)=>api.finish(`${ok} von ${n} richtig`,ok,'high',` / ${n}`)));
 
 /* ================= Kalender-Ansicht ================= */
 const jersey=(fill,stroke)=>`<svg viewBox="0 0 100 100"><path d="M30,8 L42,4 Q50,13 58,4 L70,8 L94,26 L82,44 L72,37 L72,96 L28,96 L28,37 L18,44 L6,26 Z" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/><path d="M42,4 Q50,13 58,4" fill="none" stroke="${stroke}" stroke-width="3"/></svg>`;
