@@ -47,7 +47,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--muted);pa
 /* Detail */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .ov.show{display:flex}
-.sheet{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.sheet{background:#fff;width:100%;max-width:520px;max-height:88vh;max-height:88dvh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(min-width:620px){.ov{align-items:center}.sheet{border-radius:18px}}
 .sheet .top{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
 .sheet .close{background:none;border:0;font-size:24px;line-height:1;color:inherit;padding:0 4px}
@@ -56,7 +56,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--muted);pa
 .sheet svg{width:100%;height:auto;background:#faf9f6;border-radius:12px;margin:8px 0}
 .sheet ol{padding-left:20px;margin:8px 0;line-height:1.5;font-size:15px}
 .goal{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
-.btns{display:flex;gap:8px;margin-top:12px}
+.btns{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:#fff;padding:10px 0 calc(6px + env(safe-area-inset-bottom))}
 .btn{flex:1;padding:13px;border-radius:12px;border:0;font-size:15px;font-weight:600;color:#fff}
 .btn.sec{background:var(--bg);color:var(--ink)}
 .legend{font-size:13px;margin:8px 0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;line-height:1.5}
@@ -394,20 +394,20 @@ function openCard(e,i){
     }
     save();render();closeCard();
   });
-  if(c.signal) document.getElementById('bsig').addEventListener('click',()=>openSignal(c.signal));
+  if(c.signal) document.getElementById('bsig').addEventListener('click',()=>openSignal(c.signal,e,i));
 }
 function closeCard(){ov.classList.remove('show');sheet.innerHTML='';}
 ov.addEventListener('click',ev=>{if(ev.target===ov)closeCard()});
 
 /* ---------- Signal-Modus ---------- */
 const sig=document.getElementById('sig'),sigset=document.getElementById('sigset'),big=document.getElementById('sigbig'),lab=document.getElementById('siglab'),smain=document.getElementById('sigmain'),stime=document.getElementById('sigtime'),demo=document.getElementById('sigdemo');
-let cur=null,dur=60,tempo='mid',sound=false,timer=null,cdT=null,tick=null,endAt=0,last=-1,wake=null,actx=null;
+let cur=null,ctx=null,dur=60,tempo='mid',sound=false,timer=null,cdT=null,tick=null,endAt=0,last=-1,wake=null,actx=null;
 const TEMPO={slow:[4000,5500],mid:[3000,4200],fast:[2000,3000]};
 function opts(rowId,attr,cb){document.querySelectorAll('#'+rowId+' .opt').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#'+rowId+' .opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr]);}))}
 opts('durrow','d',v=>dur=+v);
 opts('temporow','t',v=>tempo=v);
 document.getElementById('sndbtn').addEventListener('click',function(){sound=!sound;this.textContent='Ton: '+(sound?'an':'aus');this.classList.toggle('on',sound)});
-function openSignal(s){cur=s;closeCard();
+function openSignal(s,e,i){cur=s;ctx={e,i};closeCard();
   document.getElementById('sigleg').innerHTML='<div style="text-align:left;display:inline-block">'+sigLegendHTML(s)+'</div>';
   sigset.style.display='flex';big.textContent='';lab.textContent='';demo.style.display='none';demo.innerHTML='';smain.style.background='';stime.textContent='Signal-Modus';sig.classList.add('show');}
 function beep(){if(!sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.12);}catch(e){}}
@@ -435,7 +435,13 @@ async function start(){
   },1000);
 }
 function stopAll(){clearTimeout(timer);clearInterval(cdT);clearInterval(tick);try{wake&&wake.release()}catch(e){}wake=null}
-function finish(){stopAll();smain.style.background='#1d9e75';big.textContent='✓';lab.textContent='Fertig! Gut gemacht.';demo.style.display='none';demo.innerHTML='';stime.textContent='';}
+function finish(){stopAll();smain.style.background='#1d9e75';big.textContent='✓';
+  let msg='Fertig! Gut gemacht.';
+  if(ctx){const e=ctx.e,i=ctx.i,k=cid(e,e.cards[i]);
+    if(!done[k]){done[k]=true;save();render();}
+    const cnt=e.cards.filter(x=>done[cid(e,x)]).length;
+    msg='Karte '+k+' geschafft!'+(cnt===4?' ★ Quartett komplett!':(i<3?' Karte '+e.id+e.cards[i+1].lvl+' ist frei.':''));}
+  lab.textContent=msg;demo.style.display='none';demo.innerHTML='';stime.textContent='';}
 document.getElementById('sigstart').addEventListener('click',start);
 document.getElementById('sigstop').addEventListener('click',()=>{stopAll();demo.innerHTML='';sig.classList.remove('show')});
 
