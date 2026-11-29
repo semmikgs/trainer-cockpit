@@ -293,6 +293,7 @@ function timerBar(box,sec,onEnd){box.insertAdjacentHTML('afterbegin','<div class
 function runQuiz(area,qs,o,done){o=o||{};let idx=0,ok=0,locked=false,stopT=null;
   const tot=o.total?performance.now():0;
   function show(){if(idx>=qs.length)return done(ok,qs.length);const q=qs[idx];locked=false;
+    if(q.o.length>2&&!q._m){const ord=shuffle(q.o.map((t,i)=>i));q.a=ord.indexOf(q.a);q.o=ord.map(i=>q.o[i]);q._m=1}
     area.className='area plain';
     area.innerHTML=`<div class="qhead"><span>Frage ${idx+1} / ${qs.length}</span><span>${ok} richtig</span></div><div id="qt"></div>
       <div class="qtext">${q.q}</div>${q.svg?`<div class="qsvg">${q.svg}</div>`:''}${q.anim?'<div class="qsvg fig" id="qa"></div>':''}
