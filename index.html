@@ -21,7 +21,7 @@ header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
 main{max-width:1440px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
 body:not(.auth) main,body:not(.auth) #acc{visibility:hidden}
 .col{display:contents}
-#c-notes{order:1}#c-games{order:2}#c-todo{order:3}#c-tab{order:4}#c-tools{order:5}
+#c-notes{order:1}#c-games{order:2}#c-todo{order:3}#c-tab{order:4}#c-tools{order:5}#c-exp{order:6}
 @media(min-width:760px){
   main{display:grid;grid-template-columns:1fr 1fr;align-items:start}
   .col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -78,6 +78,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:14px}
 .tile span{font-size:12.5px;color:var(--muted);line-height:1.3}
 .tile .lock{position:absolute;top:8px;right:10px;font-size:11px}
 .tile.soon{opacity:.5;pointer-events:none}
+.tile.exp{border-left-color:#7f77dd}.tile.exp svg{color:#7f77dd}
 @media(max-width:759px){.tile{grid-template-columns:1fr;gap:4px}.tile svg{grid-row:auto}}
 dialog{border:0;border-radius:16px;padding:0;max-width:400px;width:calc(100% - 24px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -129,6 +130,13 @@ dialog .row{display:flex;gap:8px;flex-wrap:wrap}dialog hr{border:0;border-top:1p
       <span class="lock">🔒</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
       <b>Abrechnung</b><span id="tile-abr">Übungsleiter-Stunden, PDF pro Quartal</span></a>
+  </div>
+  </section>
+  <section class="card" id="c-exp"><h2>Experimental <span class="muted">in Erprobung</span></h2>
+  <div class="tiles">
+    <a class="tile exp" href="experimental/heimtraining/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v8M12 9l-5 2M12 9l5 2M12 14l-3 7M12 14l3 7"/><circle cx="19" cy="14" r="2"/></svg>
+      <b>Heimtraining</b><span>Quartett-Karten: Koordination, Kraft, Beweglichkeit – mit Signal-Modus</span></a>
   </div>
   </section>
   <section class="card" id="c-todo"><h2>Fürs Training</h2>
