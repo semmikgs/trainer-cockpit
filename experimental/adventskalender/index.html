@@ -201,11 +201,12 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const qp=new URLSearchParams(location.search);
 const TEST=qp.has('tag');
 const now=new Date();
-let TODAY;
-if(TEST) TODAY=Math.max(0,Math.min(31,+qp.get('tag')||0));
-else if(now.getMonth()===11) TODAY=now.getDate();
-else if(now.getMonth()===0) TODAY=99; // nach Weihnachten: alles offen, keine Sterne mehr
-else TODAY=0;
+function calcToday(){const n=new Date();
+  if(TEST) return Math.max(0,Math.min(31,+qp.get('tag')||0));
+  if(n.getMonth()===11) return n.getDate();
+  if(n.getMonth()===0) return 99; // nach Weihnachten: alles offen, keine Sterne mehr
+  return 0;}
+let TODAY=calcToday();
 const KEY=TEST?'mtv_advent_test':'mtv_advent_'+(now.getMonth()===0?now.getFullYear()-1:now.getFullYear());
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){S={}}
 S.d=S.d||{};S.best=S.best||{};
@@ -703,7 +704,7 @@ function render(){
     el.innerHTML=jersey(locked?'#e9e4e4':fill,locked?'#bbb':(d.type==='B'?'#c8102e':'#fff'))+
       `<div class="num" style="color:${locked?'#aaa':ink}">${n}</div>`+(locked?'':`<div class="type">${st?'✓':ic}</div>`)+
       (st&&st.star?'<div class="star">★</div>':'')+(st&&!st.star?'<div class="late">nachgeholt</div>':'');
-    el.onclick=()=>{if(locked){const t=n-TODAY;toast(TODAY===0?`Türchen ${n} öffnet am ${n}. Dezember`:`Noch ${t} ${t===1?'Tag':'Tage'} Geduld!`);return}openDoor(n)};
+    el.onclick=()=>{if(locked&&checkDay())return;if(locked){const t=n-TODAY;toast(TODAY===0?`Türchen ${n} öffnet am ${n}. Dezember`:`Noch ${t} ${t===1?'Tag':'Tage'} Geduld!`);return}openDoor(n)};
     g.appendChild(el);});
   drawScore();const sc=starCount();$('#starlbl').textContent=`★ ${sc} / 24`;
   $('#stars').innerHTML=[...Array(24)].map((_,i)=>`<b class="${S.d[i+1]&&S.d[i+1].star?'on':''}">★</b>`).join('');
@@ -773,6 +774,11 @@ function openFinale(){if(TODAY<24){toast('Das Finale öffnet am 24. Dezember!');
         phase=0;av.setAttribute('opacity',0);t0=performance.now();upd();},700);})();});}
 $('#finale').onclick=openFinale;
 
+/* Tageswechsel ohne Neuladen erkennen */
+function checkDay(){const t=calcToday();if(t===TODAY)return false;TODAY=t;render();if(t>=1&&t<=24)toast('Neues Türchen ist da! 🎄');return true}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});
+window.addEventListener('focus',checkDay);window.addEventListener('pageshow',checkDay);
+setInterval(checkDay,30000);
 /* ================= Start ================= */
 const ss=$('#spsnow');for(let i=0;i<55;i++){const f=document.createElement('i');const s=3+Math.random()*6;f.style.cssText=`left:${Math.random()*100}%;width:${s}px;height:${s}px;animation-duration:${4+Math.random()*6}s;animation-delay:${-Math.random()*8}s;opacity:${.5+Math.random()*.5}`;ss.appendChild(f);}
 const sp=$('#splash');const hideSp=()=>sp.classList.add('hide');setTimeout(hideSp,2600);sp.addEventListener('click',hideSp);
